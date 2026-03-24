@@ -1,0 +1,113 @@
+import { useState, useEffect } from 'react';
+import { MainMenu } from './components/MainMenu';
+import { GameCanvas } from './components/GameCanvas';
+import { GameOver } from './components/GameOver';
+import { Shop } from './components/Shop';
+import { PauseMenu } from './components/PauseMenu';
+import { getGameState, updateHighScore, addFossils } from './utils/storage';
+
+type Screen = 'menu' | 'game' | 'gameover' | 'shop';
+
+export default function App() {
+  const [screen, setScreen] = useState<Screen>('menu');
+  const [gameState, setGameState] = useState(getGameState());
+  const [lastScore, setLastScore] = useState(0);
+  const [lastFossils, setLastFossils] = useState(0);
+  const [isNewRecord, setIsNewRecord] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+
+  useEffect(() => {
+    // Refresh game state when returning to menu
+    if (screen === 'menu' || screen === 'shop') {
+      setGameState(getGameState());
+    }
+  }, [screen]);
+
+  const handlePlay = () => {
+    setScreen('game');
+    setIsPaused(false);
+  };
+
+  const handleGameOver = (score: number, fossils: number) => {
+    setLastScore(score);
+    setLastFossils(fossils);
+    
+    // Update high score
+    const updatedState = updateHighScore(score);
+    setIsNewRecord(score > gameState.highScore);
+    
+    // Add fossils
+    addFossils(fossils);
+    setGameState(updatedState);
+    
+    setScreen('gameover');
+  };
+
+  const handleRestart = () => {
+    setScreen('game');
+    setIsPaused(false);
+  };
+
+  const handleMainMenu = () => {
+    setScreen('menu');
+    setIsPaused(false);
+  };
+
+  const handleShop = () => {
+    setScreen('shop');
+  };
+
+  const handlePause = () => {
+    setIsPaused(true);
+  };
+
+  const handleResume = () => {
+    setIsPaused(false);
+  };
+
+  const handleUpdateState = () => {
+    setGameState(getGameState());
+  };
+
+  return (
+    <div className="size-full relative">
+      {screen === 'menu' && (
+        <MainMenu
+          onPlay={handlePlay}
+          onShop={handleShop}
+          highScore={gameState.highScore}
+          totalFossils={gameState.totalFossils}
+          currentFossils={gameState.fossils}
+        />
+      )}
+
+      {screen === 'game' && (
+        <>
+          <GameCanvas onGameOver={handleGameOver} onPause={handlePause} />
+          {isPaused && (
+            <PauseMenu
+              onResume={handleResume}
+              onMainMenu={handleMainMenu}
+              currentScore={lastScore}
+            />
+          )}
+        </>
+      )}
+
+      {screen === 'gameover' && (
+        <GameOver
+          score={lastScore}
+          fossils={lastFossils}
+          highScore={gameState.highScore}
+          isNewRecord={isNewRecord}
+          onRestart={handleRestart}
+          onMainMenu={handleMainMenu}
+        />
+      )}
+
+      {screen === 'shop' && (
+        <Shop onBack={handleMainMenu} onUpdate={handleUpdateState} />
+      )}
+    </div>
+  );
+}
